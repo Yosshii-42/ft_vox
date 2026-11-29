@@ -16,13 +16,13 @@ DrawWorld::DrawWorld(TerrainGenerator& generator)
 DrawWorld::~DrawWorld() {}
 
 // radius
-void  DrawWorld::setRenderRadius(int radius)
-{
-  if (radius < 1 || radius == renderRadius_)
-    return;
+// void  DrawWorld::setRenderRadius(int radius)
+// {
+//   if (radius < 1 || radius == renderRadius_)
+//     return;
 
-  renderRadius_ = radius;
-}
+//   renderRadius_ = radius;
+// }
 
 int DrawWorld::getRenderRadius() const
 {
@@ -377,6 +377,18 @@ float DrawWorld::getTextureLayer(BlockID id, int face) const
     if (face == 2 || face == 3) return 5.0f;  // BLOCK_WOOD_TOP
     return 4.0f;                              // wood.png
   case BLOCK_LEAVES:            return 6.0f;  // leaves.png
+  case BLOCK_GRASS:
+    if (face == 3)              return 8.0f;  // grass.png
+    if (face == 2)              return 0.0f;  // dirt.png
+    return 7.0f;                              // grass_side.png
+  case BLOCK_SAND:              return 9.0f;  // sand.png
+  case BLOCK_SNOW:
+    if (face == 2 || face == 3) return 10.0f; // snow.png
+    return 11.0f;                             // snow_side.png
+  case BLOCK_SNOW_DIRT:
+    if (face == 3)              return 10.0f; // snow.png
+    if (face == 2)              return 0.0f;  // dirt.png
+    return 12.0f;                             // snow_dirt.png
   default:                      return 0.0f;
   }
 }

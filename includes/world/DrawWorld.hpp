@@ -42,7 +42,7 @@ public:
   DrawWorld& operator=(const DrawWorld& other) = delete;
 
   // radius
-  void              setRenderRadius(int radius);
+  // void              setRenderRadius(int radius);
   int               getRenderRadius() const;
 
   // camera direction

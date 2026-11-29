@@ -1,23 +1,14 @@
 #include "world/PerlinNoise.hpp"
+#include "voxel/VoxCommon.hpp"
 #include <cmath>
 
 PerlinNoise::PerlinNoise() {}
 
 PerlinNoise::~PerlinNoise() {}
 
-// 再現可能なランダム値を作る
-unsigned int  PerlinNoise::hash(int ix, int iz)
-{
-  unsigned int  h = static_cast<unsigned int>(ix) * 374761393u +
-                    static_cast<unsigned int>(iz) * 668265263u;
-
-  h = (h ^ (h >> 12)) * 1274126177u;
-  return (h ^ (h >> 16));
-}
-
 double  PerlinNoise::gradientDot(int ix, int iz, double dx, double dz)
 {
-  switch (hash(ix, iz) % 4u)
+  switch (hashCoords(ix, iz) % 4u)
   {
     case 0: return dx;
     case 1: return -dx;

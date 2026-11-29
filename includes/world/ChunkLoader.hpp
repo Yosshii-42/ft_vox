@@ -4,8 +4,8 @@
 #include "voxel/ChunkData.hpp"
 #include "world/TerrainGenerator.hpp"
 #include "math/Vec3.hpp"
-// #include <condition_variable>
-// #include <mutex>
+#include <condition_variable>
+#include <mutex>
 #include <queue>
 #include <thread>
 

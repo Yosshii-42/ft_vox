@@ -240,6 +240,8 @@ The object can be manipulated using the following keyboard controls:
 - [std::min_element](https://cpprefjp.github.io/reference/algorithm/min_element.html)
 - [Lighting](https://learnopengl.com/Lighting/Basic-Lighting)
 - [Skybox](https://learnopengl.com/Advanced-OpenGL/Cubemaps)
+- [enum class](https://zenn.dev/melos/articles/38496551fbc411)
+- [terrain generation](https://www.redblobgames.com/maps/terrain-from-noise/?utm_source=chatgpt.com)
 
 ## AI Usage
 

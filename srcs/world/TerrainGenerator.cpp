@@ -14,45 +14,85 @@ TerrainGenerator::TerrainGenerator(Seed seed)
 void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
                                       ChunkData& chunk) const
 {
-  const int trunkHeight = 5;
-  int preTreeZ = std::numeric_limits<int>::max();
-  std::array<int, 3> treeHeights{};
+  const int trunkHeight = 5;        // 幹の高さ
+  const int maxRadius = 2;          // 葉の最大幅
+  std::array<TreeInfo, 9> trees{};  // 周りも含めて9本分保存
+
+  // 9本の木のデータを保存
+  for (int j = 0; j < 3; ++j)
+  {
+    for (int i = 0; i < 3; ++i)
+    {
+      int treeX = cx * VOXEL_CHUNK_SIZE + 8 * i;
+      int treeZ = cz * VOXEL_CHUNK_SIZE + 8 * j;
+      int index = j * 3 + i;
+
+      int actualTreeX = treeX + getTreeOffsetX(treeX, treeZ); // offset分ずらす
+      int actualTreeZ = treeZ + getTreeOffsetZ(treeX, treeZ); // offset分ずらす
+      BiomeType biome = getBiome(actualTreeX, actualTreeZ);
+
+      trees[index].actualX = actualTreeX;
+      trees[index].actualZ = actualTreeZ;
+      trees[index].height = getGroundHeight(actualTreeX, actualTreeZ) + trunkHeight;
+      trees[index].canGenerate = shouldGenerateTree(treeX, treeZ, biome);
+    }
+  }
 
   for (int z = 0; z < VOXEL_CHUNK_SIZE; ++z)
   {
     int worldZ = cz * VOXEL_CHUNK_SIZE + z;
-    int treeZ = static_cast<int>(std::floor((worldZ + 4) / 8.0)) * 8;
-    int dz = std::abs(worldZ - treeZ);
-
-    if (preTreeZ !=treeZ)
-    {
-      preTreeZ = treeZ;
-      for (int i = 0; i < 3; ++i)
-      {
-        int treeX = cx * VOXEL_CHUNK_SIZE + 8 * i;
-        treeHeights[i] = getGroundHeight(treeX, preTreeZ) + trunkHeight;
-      }
-    }
     
     for (int x = 0; x < VOXEL_CHUNK_SIZE; ++x)
     {
-      int       worldX = cx * VOXEL_CHUNK_SIZE + x;        
-      int       treeX = static_cast<int>(std::floor((worldX + 4) / 8.0)) * 8;
-      int       index = (treeX - cx * VOXEL_CHUNK_SIZE) / 8;
-      const int heightCenter = treeHeights[index];
-      int       dx = std::abs(worldX - treeX);
-      int       groundHeight = getGroundHeight(worldX, worldZ);
+      int worldX = cx * VOXEL_CHUNK_SIZE + x;        
+      int groundHeight = getGroundHeight(worldX, worldZ);
+      BiomeType biome = getBiome(worldX, worldZ);
+
+      // 候補を絞る
+      std::array<TreeCandidate, 9> candidates{};
+      int candidateCount = 0;  
+      for (const TreeInfo& tree: trees)
+      {
+        if (!tree.canGenerate)
+          continue;
+        
+        // 葉が現在のXZ座標に届かない木を除外する
+        int dx = std::abs(worldX - tree.actualX);
+        int dz = std::abs(worldZ - tree.actualZ);
+
+        if (dx > maxRadius || dz > maxRadius)
+          continue;
+        
+        candidates[candidateCount] = {&tree, dx, dz};
+        ++candidateCount;
+      }
       
       for (int y = 0; y < VOXEL_CHUNK_SIZE; ++y)
       {
         BlockID id = BLOCK_AIR;
         int worldY = cy * VOXEL_CHUNK_SIZE + y;
-        int radius = (worldY == heightCenter) ? 2 : 1;
 
         if (worldY == 0)
           id = BLOCK_BEDROCK;
         else if (worldY < groundHeight - 3 && worldY > 0)
           id = BLOCK_STONE;
+        else if (worldY == groundHeight)
+        {
+          // biome判定
+          switch (biome)
+          {
+            case BiomeType::DESERT:
+              id = BLOCK_SAND;
+              break;
+            case BiomeType::PLAINS:
+            case BiomeType::FOREST:
+              id = BLOCK_GRASS;
+              break;
+            case BiomeType::SNOW_MOUNTAINS:
+              id = BLOCK_SNOW;
+              break;
+          }
+        }
         else if (worldY <= groundHeight && worldY > 0)
           id = BLOCK_DIRT;
 
@@ -64,15 +104,24 @@ void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
           id = BLOCK_AIR;
         }
 
-        // wood
-        if (dx == 0 && dz == 0 && groundHeight < worldY && worldY <= groundHeight + trunkHeight)
+        // 木を生成する
+        for (int k = 0; k < candidateCount; ++k)
         {
-          id = BLOCK_WOOD;
-        }
-        if (id == BLOCK_AIR && heightCenter - 1 <= worldY && worldY <= heightCenter + 1)
-        {
-          if (!(dx == 2 && dz == 2) && dx <= radius && dz <= radius)
-            id = BLOCK_LEAVES;
+          const TreeCandidate& candidate = candidates[k];
+          const int heightCenter = candidate.treePtr->height;
+          const int dx = candidate.dx;
+          const int dz = candidate.dz;
+          int radius = (worldY == heightCenter) ? maxRadius : 1;
+
+          if (dx == 0 && dz == 0 &&
+              groundHeight < worldY && worldY <= groundHeight + trunkHeight)
+            id = BLOCK_WOOD;
+          if (id == BLOCK_AIR &&
+              heightCenter - 1 <= worldY && worldY <= heightCenter + 1)
+          {
+            if (!(dx == maxRadius && dz == maxRadius) && dx <= radius && dz <= radius)
+              id = BLOCK_LEAVES;
+          }
         }
 
         if (id != BLOCK_AIR)
@@ -80,6 +129,50 @@ void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
       }
     }
   }
+}
+
+BiomeType TerrainGenerator::getBiome(int worldX, int worldZ) const
+{
+  double  x = static_cast<double>(worldX);
+  double  z = static_cast<double>(worldZ);
+
+  double  biomeNoise = perlin_.noise(x * 0.001, z * 0.001);
+
+  if (biomeNoise < -0.2)
+    return BiomeType::DESERT;
+  if (biomeNoise < 0.0)
+    return BiomeType::PLAINS;
+  if (biomeNoise < 0.2)
+    return BiomeType::FOREST;
+  return BiomeType::SNOW_MOUNTAINS;
+}
+
+bool  TerrainGenerator::shouldGenerateTree(int treeX, int treeZ, BiomeType biome) const
+{
+  unsigned int  value = hashCoords(treeX, treeZ) % 100u;
+
+  switch (biome)
+  {
+    case (BiomeType::FOREST):
+      return (value < 80u);
+    case (BiomeType::PLAINS):
+      return (value < 10u);
+    case (BiomeType::SNOW_MOUNTAINS):
+      return (value < 5u); 
+    case (BiomeType::DESERT):
+      return (false);
+  }
+  return false;
+}
+
+int TerrainGenerator::getTreeOffsetX(int treeX, int treeZ) const
+{
+  return static_cast<int>(hashCoords(treeX, treeZ) % 5u) - 2;
+}
+
+int TerrainGenerator::getTreeOffsetZ(int treeX, int treeZ) const
+{
+  return static_cast<int>(hashCoords(treeX + 1, treeZ) % 5u) - 2;
 }
 
 int TerrainGenerator::getGroundHeight(int worldX, int worldZ) const

@@ -3,6 +3,7 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <limits>
+#include <iomanip>
 #include "math/Mat4.hpp"
 #include "gl/Camera.hpp"
 #include "gl/Shader.hpp"
