@@ -1,10 +1,11 @@
 #include "gl/Camera.hpp"
+#include "voxel/VoxCommon.hpp"
 #include <algorithm>
 #include <iostream>
 
 Camera::Camera()
-  : yaw_(-90.0f),
-    pitch_(-20.0f),
+  : yaw_(0.0f),
+    pitch_(0.0f),
     fov_(Common::CAMERA_FOV),
     near_(Common::CAMERA_NEAR),
     far_(Common::CAMERA_FAR)
@@ -17,7 +18,7 @@ void  Camera::setPosition(const Vec3& position)
   position_ = position;
 }
 
-Vec3& Camera::getPosition()
+Vec3 Camera::getPosition() const
 {
   return position_;
 }
@@ -109,6 +110,14 @@ Mat4  Camera::getViewMatrix() const
   return (view);
 }
 
+Mat4 Camera::getSkyboxViewMatrix() const
+{
+  Mat4  view;
+  view *= Mat4::rotate(-pitch_, Vec3(1.0f, 0.0f, 0.0f));
+  view *= Mat4::rotate(-yaw_, Vec3(0.0f, 1.0f, 0.0f));
+  return (view);  
+}
+
 Mat4  Camera::getProjectionMatrix(float aspectRatio) const
 {
   Mat4  projection;
@@ -117,4 +126,24 @@ Mat4  Camera::getProjectionMatrix(float aspectRatio) const
                                   near_,
                                   far_);
   return (projection);
+}
+
+ChunkCoord  Camera::getChunkCoord(const Vec3& pos) const
+{
+  ChunkCoord  coord;
+  coord.x = floorDiv(static_cast<int>(std::floor(pos.x)));
+  coord.y = floorDiv(static_cast<int>(std::floor(pos.y)));
+  coord.z = floorDiv(static_cast<int>(std::floor(pos.z)));
+  return (coord);
+}
+
+Vec3  Camera::getForward() const
+{
+  Vec3  forward;
+
+  forward.x = -std::sin(yaw_) * std::cos(pitch_);
+  forward.y = std::sin(pitch_);
+  forward.z = -std::cos(yaw_) * std::cos(pitch_);
+
+  return forward;
 }

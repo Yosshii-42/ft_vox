@@ -1,6 +1,8 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <iostream>
+#include <iomanip>
+#include <sstream>
 #include <cstdlib>
 #include <ctime>
 #include <limits>
@@ -14,8 +16,14 @@
 #include "voxel/ChunkMesh.hpp"
 #include "voxel/ChunkData.hpp"
 #include "voxel/VoxCommon.hpp"
+#include "voxel/SkyBox.hpp"
 #include "world/TerrainGenerator.hpp"
 #include "world/DrawWorld.hpp"
+#include "world/SunMoon.hpp"
+#include "world/ChunkLoader.hpp"
+#include "graphics/OpenGLSettings.hpp"
+#include "graphics/RenderHelpers.hpp"
+#include "TexturePaths.hpp"
 
 int main()
 {
@@ -24,101 +32,90 @@ int main()
   {
     // window作成とOpenGL初期設定
     Window window;
-    glEnable(GL_DEPTH_TEST);                            // 深度テストを有効にする
-    glEnable(GL_BLEND);                                 // ブレンディングを有効にする
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);  // どうブレンドするかを指定する
-    glClearColor(0.2f, 0.3f, 0.3f, 1.0f);               // 背景色   
-    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);          // 描画mode設定
-    // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-    // glDisable(GL_CULL_FACE);                            // 裏面処理
-    glEnable(GL_CULL_FACE);
-    glCullFace(GL_BACK);
-    glFrontFace(GL_CCW);
-   
-    // shaderをインスタンス化 注)OpenGLコンテキストを使うのでWindowの後
-    Shader  shader("shaders/vertex.glsl", "shaders/fragment.glsl");
-    Shader  crosshairShader("shaders/crosshair.vert", "shaders/crosshair.frag");
-    Crosshair crosshair;
+    initOpenGLSettings();
 
-    // shaderが正常にコンパイルされたらwindow表示する
+    // shaderをインスタンス化 注)OpenGLコンテキストを使うのでWindowの後
+    Shader  worldShader("shaders/world.vert", "shaders/world.frag");
+    Shader  crosshairShader("shaders/crosshair.vert", "shaders/crosshair.frag");
+    Shader  skyboxShader("shaders/skybox.vert", "shaders/skybox.frag");
+    Shader  hudShader("shaders/hud.vert", "shaders/hud.frag");
+    Crosshair crosshair;
     window.show();
 
     // camera作成
     Camera  camera;
-    camera.setPosition(Vec3(16.0f, 35.0f, 16.0f));
+    camera.setPosition(Vec3(16.0f, 95.0f, 16.0f));
 
+    // 画像読み込み
     TextureArray  tex;
-    tex.load({
-      "textures/dirt.png",
-      "textures/stone.png",
-      "textures/bedrock.png"});
-    
-    DrawWorld world;
+    tex.load(TexturePaths::terrain);
+    SkyBox  skybox;
+    skybox.load(TexturePaths::skybox);
+    Hud     hud;
+    hud.load(TexturePaths::fontset);
+
+    // 地形作成
     TerrainGenerator  generator(12345);
+    DrawWorld         world(generator);
+    SunMoon           sunMoon;
 
-    const Vec3& pos = camera.getPosition();
+    // 変数初期化
+    RenderState       state;
 
-    int cx = floorDiv(static_cast<int>(std::floor(pos.x)));
-    int cz = floorDiv(static_cast<int>(std::floor(pos.z)));
-
-    world.loadAround(cx, cz, generator);
-
-    float   textureScale = 1.0f;
-    float   lastTime = glfwGetTime();
-    int   lastCx = std::numeric_limits<int>::max();
-    int   lastCz = std::numeric_limits<int>::max();
+    // projection行列
+    float             aspectRatio = window.getAspectRatio();
+    const Mat4        projection = camera.getProjectionMatrix(aspectRatio);
 
     // レンダリングループ 
     while (!window.shouldClose())
     {
+      // time
       double  currentTime = glfwGetTime();
-      float   deltaTime = static_cast<float>(currentTime - lastTime);
-      lastTime = currentTime;
+      double  deltaTime = currentTime - state.lastTime;
+      state.lastTime = currentTime;
 
-      const Vec3& pos = camera.getPosition();
-      int cx = floorDiv(static_cast<int>(std::floor(pos.x)));
-      int cz = floorDiv(static_cast<int>(std::floor(pos.z)));
-      
-      if (cx != lastCx || cz != lastCz)
-      {
-        world.loadAround(cx, cz, generator);
-        world.unloadFarChunks(cx, cz);
-
-        lastCx = cx;
-        lastCz = cz;
-      }
-
+      // イベントとキー入力
       glfwPollEvents();
+      window.processInput(camera, deltaTime, world, state);
 
-      // キー操作
-      window.processInput(textureScale, camera, deltaTime);
+      // カメラ向き更新
+      world.setForward(camera.getForward());
+
+      // 変更前のカメラ位置と描画距離を取得
+      const ChunkCoord center = camera.getChunkCoord(camera.getPosition());
+      int renderRadius = world.getRenderRadius();
       
-      // 毎フレーム画面と深度バッファをクリア
+      // チャンクを更新
+      #ifndef DEBUG_CHUNK_BOUNDARY
+        if (center != state.lastCenter ||
+            renderRadius != state.lastRenderRadius)
+        {
+          world.loadAround(center);
+          world.unloadFarChunks(center.x, center.z);
+
+          state.lastCenter = center;
+          state.lastRenderRadius = renderRadius;
+        }
+        world.collectLoadedChunks();  //　毎フレーム生成結果を回収
+      #endif
+      world.updateDirtyChunks(camera);  // 更新が必要なチャンクのメッシュを再生成
+      
+      // light位置更新
+      sunMoon.update(deltaTime);
+
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
       
-      // GPUに渡す / 使用するshaderprogramを指定し、作った行列をuniformに送る
-      shader.use();
-      shader.setInt("ourTexture", 0);
-
-      // texture
-      glActiveTexture(GL_TEXTURE0);
-      tex.bind();
-      shader.setFloat("textureScale", textureScale);
-
-      // 行列
-      Mat4  baseModel;
-      Mat4  view = camera.getViewMatrix();
-      Mat4  projection = camera.getProjectionMatrix(window.getAspectRatio());
-      
       // 描画
-      world.draw(shader, baseModel, view, projection, cx, cz);
-
-      // 十字表示
-      glDisable(GL_DEPTH_TEST);
-      crosshair.draw(crosshairShader, window.getAspectRatio());
-      glEnable(GL_DEPTH_TEST);
-
-      // swap buffers and poll IO events
+      Matrices    matrices = makeMatrices(camera, projection);
+      RenderStats stats = drawWorld(worldShader, tex, world, matrices, center, sunMoon); 
+      drawSkybox(skyboxShader, skybox, matrices, sunMoon);
+      updateRenderState(state, currentTime, world, stats);
+      if (state.hudVisible == true)
+      {
+        drawHud(hudShader, hud, state.text, window.getWidth(), window.getHeight());
+      }
+      drawCrosshair(crosshairShader, crosshair, aspectRatio);
+      
       glfwSwapBuffers(window.getWindow());
     }
   }
@@ -129,5 +126,3 @@ int main()
   } 
 	return (EXIT_SUCCESS);
 }
-
-

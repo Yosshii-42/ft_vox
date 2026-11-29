@@ -3,19 +3,145 @@
 #include "voxel/VoxCommon.hpp"
 #include "voxel/ChunkMesh.hpp"
 #include "math/Frustum.hpp"
+#include "math/Vec2.hpp"
 #include <set>
 #include <GLFW/glfw3.h>
+#include <chrono>
+#include <limits>
 
-DrawWorld::DrawWorld() {}
+// 参照先のgeneratorの寿命に注意が必要
+DrawWorld::DrawWorld(TerrainGenerator& generator)
+  : loader_(generator) {}
 
 DrawWorld::~DrawWorld() {}
 
-void  DrawWorld::addChunk(const ChunkCoord& coord, const ChunkData& chunk)
+// radius
+// void  DrawWorld::setRenderRadius(int radius)
+// {
+//   if (radius < 1 || radius == renderRadius_)
+//     return;
+
+//   renderRadius_ = radius;
+// }
+
+int DrawWorld::getRenderRadius() const
+{
+  return (renderRadius_);
+}
+
+// camera direction
+void  DrawWorld::setForward(const Vec3& forward)
+{
+  loader_.setForward(forward);
+}
+
+// block: bx,by,bzはワールド座標
+void  DrawWorld::setBlock(int bx, int by, int bz, BlockID id)
+{
+  ChunkCoord  coord = toChunkCoord(bx, by, bz);
+  ChunkData*  chunk = getMutableChunk(coord);
+
+  if (chunk == nullptr)
+    return;
+
+  LocalCoord  local = toLocalCoord(bx, by, bz);
+  if (chunk->getBlockID(local.x, local.y, local.z) == id)
+    return;
+
+  chunk->setBlock(local.x, local.y, local.z, id);
+  markChunkDirty(coord);
+
+  // ブロックがチャンク境界にある場合、隣接チャンクも更新対象に登録する
+
+  // x方向
+  if (local.x == 0)
+    markChunkDirty({coord.x - 1, coord.y, coord.z});
+  else if (local.x == VOXEL_CHUNK_SIZE - 1)
+    markChunkDirty({coord.x + 1, coord.y, coord.z});
+
+  // y方向
+  if (local.y == 0)
+    markChunkDirty({coord.x, coord.y - 1, coord.z});
+  else if (local.y == VOXEL_CHUNK_SIZE - 1)
+    markChunkDirty({coord.x, coord.y + 1, coord.z});
+
+  // z方向
+  if (local.z == 0)
+    markChunkDirty({coord.x, coord.y, coord.z - 1});
+  else if (local.z == VOXEL_CHUNK_SIZE - 1)
+    markChunkDirty({coord.x, coord.y, coord.z + 1});
+}
+
+void  DrawWorld::markChunkDirty(const ChunkCoord& coord)
+{
+  if (getChunk(coord) == nullptr)
+    return;
+  
+  dirtyChunks_.insert(coord);
+}
+
+void  DrawWorld::updateDirtyChunks(const Camera& camera)
+{
+  int count = 0;
+  double  searchMs = 0;
+  double  meshMs = 0;
+  Vec3  pos = camera.getPosition();
+  ChunkCoord  center = toChunkCoord(
+    static_cast<int>(std::floor(pos.x)),
+    static_cast<int>(std::floor(pos.y)),
+    static_cast<int>(std::floor(pos.z))
+  );
+
+  auto  start = std::chrono::steady_clock::now();
+  while (count < 20 && !dirtyChunks_.empty())
+  {
+    auto  nearest = dirtyChunks_.end();
+    double  minLength = std::numeric_limits<double>::max();
+    
+    auto  searchStart = std::chrono::steady_clock::now();
+    for (auto it = dirtyChunks_.begin(); it != dirtyChunks_.end(); ++it)
+    {
+      double  dx = it->x - center.x;
+      double  dy = it->y - center.y;
+      double  dz = it->z - center.z;
+      double  squareLength = (dx * dx + dy * dy + dz * dz);
+
+      if (squareLength < minLength)
+      {
+        minLength = squareLength;
+        nearest = it;
+      }
+    }
+    auto  searchEnd = std::chrono::steady_clock::now();
+    // pendingに登録されたチャンクのメッシュを再生成する
+    ChunkCoord  coord = *nearest;
+    dirtyChunks_.erase(nearest);
+    auto  meshStart = std::chrono::steady_clock::now();
+    buildMesh(coord);
+    auto  meshEnd = std::chrono::steady_clock::now();
+    ++count;
+
+    searchMs += std::chrono::duration<double, std::milli>(
+    searchEnd - searchStart).count();
+    meshMs += std::chrono::duration<double, std::milli>(
+    meshEnd - meshStart).count();
+    auto  now = std::chrono::steady_clock::now();
+    double  elapsedMs = std::chrono::duration<double, std::milli>(
+      now - start).count();
+    if (elapsedMs >= 5.0)
+      break;
+  }
+  (void)searchMs;
+  (void)meshMs;
+}
+
+// chunk
+void  DrawWorld::addChunk(const ChunkCoord& coord, std::unique_ptr<ChunkData> chunk)
 {
   if (chunks_.find(coord) != chunks_.end())
     return ;
 
-  chunks_[coord] = std::make_unique<ChunkData>(chunk);
+  chunks_[coord] = std::move(chunk);
 }
 
 const ChunkData*  DrawWorld::getChunk(const ChunkCoord& coord) const
@@ -28,7 +154,135 @@ const ChunkData*  DrawWorld::getChunk(const ChunkCoord& coord) const
   return it->second.get();
 }
 
-// upload()はメインスレッドで呼び出す
+ChunkData*  DrawWorld::getMutableChunk(const ChunkCoord& coord)
+{
+  auto it = chunks_.find(coord);
+
+  if (it == chunks_.end())
+    return nullptr;
+
+  return it->second.get();
+}
+
+// チャンク生成要求
+void  DrawWorld::loadAround(const ChunkCoord& center)
+{
+  currentCenter_ = center;
+  auto removeChunks = loader_.setCenter(center, renderRadius_);
+
+  for (const ChunkCoord& coord: removeChunks)
+    pendingChunks_.erase(coord);
+
+  for (int cy = 0; cy < WORLD_CHUNK_HEIGHT; ++cy)
+  {
+    for (int cz = center.z - renderRadius_; cz <= center.z + renderRadius_; ++cz)
+    {
+      for (int cx = center.x - renderRadius_; cx <= center.x + renderRadius_; ++cx)
+      {
+        ChunkCoord  coord{cx, cy, cz};
+
+        if (getChunk(coord) != nullptr)
+        {
+          continue;
+        }
+
+        if (pendingChunks_.find(coord) == pendingChunks_.end() &&
+            chunks_.find(coord) == chunks_.end())
+        {
+          loader_.requestChunk(coord);
+          pendingChunks_.insert(coord);
+        }  
+      }
+    }
+  }
+}
+
+// 非同期生成結果の回収
+void  DrawWorld::collectLoadedChunks()
+{
+  // pollResult(result) で、キューからチャンクの所有権を受け取る
+  // addChunk() で、chunks_ に所有権を移す
+  // result.chunk は nullptr になる
+  // 次の pollResult(result) で、新しいチャンクの所有権を受け取る
+  // ChunkLoader::ChunkResult  result;
+  auto  start = std::chrono::steady_clock::now();
+  constexpr double  MAX_COLLECT_MS = 2.0;
+  ChunkLoader::ChunkResult result;
+
+  while (true)
+  {
+    auto  now = std::chrono::steady_clock::now();
+    double  elapsedMs = std::chrono::duration<double, std::milli>(now - start).count();
+
+    if (elapsedMs >= MAX_COLLECT_MS)
+      break;
+    
+    if (!loader_.pollResult(result))
+      break;
+
+    if (isOutsideRadius(result.coord.x, result.coord.z, currentCenter_, renderRadius_))
+    {
+      result.chunk.reset();
+      pendingChunks_.erase(result.coord);
+      continue;
+    }
+    addChunk(result.coord, std::move(result.chunk));
+    pendingChunks_.erase(result.coord);
+
+    // メッシュの新規生成・再構築が必要なチャンク
+    markChunkDirty(result.coord);
+    const ChunkCoord  neighbors[] = {
+      {result.coord.x - 1, result.coord.y, result.coord.z},
+      {result.coord.x + 1, result.coord.y, result.coord.z},
+      {result.coord.x, result.coord.y - 1, result.coord.z},
+      {result.coord.x, result.coord.y + 1, result.coord.z},
+      {result.coord.x, result.coord.y, result.coord.z - 1},
+      {result.coord.x, result.coord.y, result.coord.z + 1}
+    };
+
+    for (const ChunkCoord& neighbor : neighbors)
+    {
+      if (getChunk(neighbor) != nullptr)
+        markChunkDirty(neighbor);
+    }
+  }
+}  
+
+// 不要なチャンクの破棄
+void  DrawWorld::unloadFarChunks(int centerCx, int centerCz)
+{
+  for (auto it = chunks_.begin(); it != chunks_.end();)
+  {
+    const ChunkCoord& coord = it->first;
+
+    if (std::abs(centerCx - coord.x) > renderRadius_ + 1 ||
+        std::abs(centerCz - coord.z) > renderRadius_ + 1)
+    {
+      const ChunkCoord neighbors[] = {
+        {coord.x - 1, coord.y, coord.z},
+        {coord.x + 1, coord.y, coord.z},
+        {coord.x, coord.y - 1, coord.z},
+        {coord.x, coord.y + 1, coord.z},
+        {coord.x, coord.y, coord.z - 1},
+        {coord.x, coord.y, coord.z + 1}
+      };
+
+      for (const ChunkCoord& neighbor : neighbors)
+      {
+        if (getChunk(neighbor) != nullptr)
+          markChunkDirty(neighbor);
+      }
+
+      dirtyChunks_.erase(coord);
+      meshes_.erase(coord);
+      it = chunks_.erase(it);
+    }
+    else
+      ++it;
+  }
+}
+
+// mesh upload()はメインスレッドで呼び出す
 void  DrawWorld::buildMesh(const ChunkCoord& coord)
 {
   if (getChunk(coord) == nullptr)
@@ -37,7 +291,7 @@ void  DrawWorld::buildMesh(const ChunkCoord& coord)
   std::vector<Vertex> vertices;
 
   #ifdef DEBUG_NORMAL_MESH
-    calcVertex(coord, vertices);
+    // calcVertex(coord, vertices, face);
   #else
     for (int face = 0; face < 6; ++face)
     {
@@ -54,12 +308,14 @@ void  DrawWorld::buildMesh(const ChunkCoord& coord)
   if (mesh != nullptr)
   {
     mesh->upload(vertices); // ->GPU
-    return;
   }
-  auto  newMesh = std::make_unique<ChunkMesh>();
-
-  newMesh->upload(vertices);  // ->GPU
-  addMesh(coord, std::move(newMesh));
+  else
+  {
+    auto  newMesh = std::make_unique<ChunkMesh>();
+  
+    newMesh->upload(vertices);  // ->GPU
+    addMesh(coord, std::move(newMesh));
+  }
 }
 
 void  DrawWorld::buildAllMeshes()
@@ -108,21 +364,50 @@ BlockID DrawWorld::getBlock(int bx, int by, int bz) const
   return (chunk->getBlockID(local.x, local.y, local.z));
 }
 
-float DrawWorld::getTextureLayer(BlockID id) const
+float DrawWorld::getTextureLayer(BlockID id, int face) const
 {
   switch (id)
   {
-  case BLOCK_DIRT:      return 0.0f;
-  case BLOCK_STONE:     return 1.0f;
-  case BLOCK_BEDROCK:   return 2.0f;
-  case BLOCK_SAND:      return 3.0f;
-  case BLOCK_SNOW:      return 4.0f;
-  case BLOCK_WATER:     return 5.0f;
-  case BLOCK_MAGMA:     return 6.0f;
-  case BLOCK_CRISTAL:   return 7.0f;
-  default:              return 0.0f;
+  case BLOCK_DIRT:
+    if (face == 3)              return 3.0f;  // dirt_top.png
+    return 0.0f;                              // dirt.png
+  case BLOCK_STONE:             return 1.0f;  // stone.png
+  case BLOCK_BEDROCK:           return 2.0f;  // bedrock.png
+  case BLOCK_WOOD:
+    if (face == 2 || face == 3) return 5.0f;  // BLOCK_WOOD_TOP
+    return 4.0f;                              // wood.png
+  case BLOCK_LEAVES:            return 6.0f;  // leaves.png
+  case BLOCK_GRASS:
+    if (face == 3)              return 8.0f;  // grass.png
+    if (face == 2)              return 0.0f;  // dirt.png
+    return 7.0f;                              // grass_side.png
+  case BLOCK_SAND:              return 9.0f;  // sand.png
+  case BLOCK_SNOW:
+    if (face == 2 || face == 3) return 10.0f; // snow.png
+    return 11.0f;                             // snow_side.png
+  case BLOCK_SNOW_DIRT:
+    if (face == 3)              return 10.0f; // snow.png
+    if (face == 2)              return 0.0f;  // dirt.png
+    return 12.0f;                             // snow_dirt.png
+  default:                      return 0.0f;
   }
 }
+
+size_t  DrawWorld::getRequestsCount() const
+{
+  return loader_.getRequestsCount();
+}
+
+size_t  DrawWorld::getResultsCount() const
+{
+  return loader_.getResultsCount();
+}
+
+size_t  DrawWorld::getLoaderChunkCount() const
+{
+  return  chunks_.size();
+}
+
 
 // 頂点データ作成
 void  DrawWorld::calcGreedyVertexUVx(const ChunkCoord& coord,
@@ -208,9 +493,9 @@ void  DrawWorld::calcGreedyVertexUVx(const ChunkCoord& coord,
         float gh = static_cast<float>(height);
 
         if (face == 0)
-          addGreedyFaceNegX(vertices, gx, gy, gz, gw, gh, getTextureLayer(id));
+          addGreedyFaceNegX(vertices, gx, gy, gz, gw, gh, getTextureLayer(id, face));
         else if (face == 1)
-          addGreedyFacePosX(vertices, gx, gy, gz, gw, gh, getTextureLayer(id));
+          addGreedyFacePosX(vertices, gx, gy, gz, gw, gh, getTextureLayer(id, face));
 
         // マスク消去
         for (int dy = 0; dy < height; ++dy)
@@ -307,9 +592,9 @@ void  DrawWorld::calcGreedyVertexUVy(const ChunkCoord& coord,
         float gh = static_cast<float>(height);
 
         if (face == 2)
-          addGreedyFaceNegY(vertices, gx, gy, gz, gw, gh, getTextureLayer(id));
+          addGreedyFaceNegY(vertices, gx, gy, gz, gw, gh, getTextureLayer(id, face));
         else if (face == 3)
-          addGreedyFacePosY(vertices, gx, gy, gz, gw, gh, getTextureLayer(id));
+          addGreedyFacePosY(vertices, gx, gy, gz, gw, gh, getTextureLayer(id, face));
 
         // マスク消去
         for (int dz = 0; dz < height; ++dz)
@@ -406,9 +691,9 @@ void  DrawWorld::calcGreedyVertexUVz(const ChunkCoord& coord,
         float gh = static_cast<float>(height);
 
         if (face == 4)
-          addGreedyFaceNegZ(vertices, gx, gy, gz, gw, gh, getTextureLayer(id));
+          addGreedyFaceNegZ(vertices, gx, gy, gz, gw, gh, getTextureLayer(id, face));
         else if (face == 5)
-          addGreedyFacePosZ(vertices, gx, gy, gz, gw, gh, getTextureLayer(id));
+          addGreedyFacePosZ(vertices, gx, gy, gz, gw, gh, getTextureLayer(id, face));
 
         // マスク消去
         for (int dy = 0; dy < height; ++dy)
@@ -499,76 +784,13 @@ void  DrawWorld::addGreedyFacePosZ(std::vector<Vertex>& vertices,
   vertices.push_back({x,     y,     z + 1, 0, 0, layer, 5});
 }
 
-void  DrawWorld::loadAround(int centerCx, int centerCz, TerrainGenerator& generator)
-{
-  const int heightChunks = 4;
-
-  std::set<ChunkCoord>  dirtyChunks;
-
-  for (int cy = 0; cy < heightChunks; ++cy)
-  {
-    for (int cz = centerCz - RENDER_RADIUS; cz <= centerCz + RENDER_RADIUS; ++cz)
-    {
-      for (int cx = centerCx - RENDER_RADIUS; cx <= centerCx + RENDER_RADIUS; ++cx)
-      {
-        ChunkCoord  coord{cx, cy, cz};
-
-        if (getChunk(coord) != nullptr)
-        {
-          continue;
-        }
-        
-        ChunkData chunk;
-        generator.generateChunk(cx, cy, cz, chunk);
-        addChunk(coord, chunk);
-
-        // メッシュの新規生成・再構築が必要なチャンク
-        dirtyChunks.insert(coord);
-
-        const ChunkCoord  neighbors[] = {
-          {cx - 1, cy, cz},
-          {cx + 1, cy, cz},
-          {cx, cy - 1, cz},
-          {cx, cy + 1, cz},
-          {cx, cy, cz - 1},
-          {cx, cy, cz + 1}
-        };
-
-        for (const ChunkCoord& neighbor : neighbors)
-        {
-          if (getChunk(neighbor) != nullptr)
-            dirtyChunks.insert(neighbor);
-        }
-      }
-    }
-  }
-
-  for (const ChunkCoord& coord : dirtyChunks)
-    buildMesh(coord);   
-}
-
-void  DrawWorld::unloadFarChunks(int centerCx, int centerCz)
-{
-  for (auto it = chunks_.begin(); it != chunks_.end();)
-  {
-    const ChunkCoord& coord = it->first;
-
-    if (std::abs(centerCx - coord.x) > UNLOAD_RADIUS ||
-        std::abs(centerCz - coord.z) > UNLOAD_RADIUS)
-    {
-      meshes_.erase(coord);
-      it = chunks_.erase(it);
-    }
-    else
-      ++it;
-  }
-}
 
 // 描画
-void  DrawWorld::draw(Shader& shader, const Mat4& baseModel,
+RenderStats DrawWorld::draw(Shader& shader, const Mat4& baseModel,
                       const Mat4& view, const Mat4& projection,
                       int centerCx, int centerCz) const
 {
+  RenderStats   stats;
   const Frustum frustum(view, projection);
 
   for (const auto& entry : meshes_)
@@ -576,12 +798,12 @@ void  DrawWorld::draw(Shader& shader, const Mat4& baseModel,
     const ChunkCoord&  coord = entry.first;
   
     // カメラから離れたチャンクは描画しない
-    if (std::abs(centerCx - coord.x) > RENDER_RADIUS ||
-        std::abs(centerCz - coord.z) > RENDER_RADIUS)
+    if (std::abs(centerCx - coord.x) > renderRadius_ ||
+        std::abs(centerCz - coord.z) > renderRadius_)
       continue;
 
     const ChunkMesh*   mesh = entry.second.get();
-    if (mesh == nullptr)
+    if (mesh == nullptr || mesh->getVertexCount() == 0)
       continue;
 
     const Vec3  min(coord.x * VOXEL_CHUNK_SIZE,
@@ -601,12 +823,59 @@ void  DrawWorld::draw(Shader& shader, const Mat4& baseModel,
 
     shader.setMatrices(model, view, projection);
     mesh->draw();
+
+    // 描画したチャンクと頂点数をし集計
+    ++stats.chunks;
+    stats.vertices += mesh->getVertexCount();
   }
+  return (stats);
 }
+
+void  DrawWorld::testChunkBoundary(TerrainGenerator& generator)
+{
+  ChunkCoord  coordA{0, 0, 0};
+  ChunkCoord  coordB{-1, 0, 0};
+  // ChunkCoord  coordC{0, -1, 0};
+  // ChunkCoord  coordD{0, 0, -1};
+
+  std::unique_ptr<ChunkData> chunkA;
+  std::unique_ptr<ChunkData> chunkB;
+  // std::unique_ptr<ChunkData> chunkC;
+  // std::unique_ptr<ChunkData> chunkD;
+
+  generator.generateChunk(0, 0, 0, *chunkA);
+  generator.generateChunk(-1, 0, 0, *chunkB);
+  // generator.generateChunk(0, -1, 0, *chunkC);
+  // generator.generateChunk(0, 0, -1, *chunkD);
+
+  addChunk(coordA, std::move(chunkA));
+  addChunk(coordB, std::move(chunkB));
+  // addChunk(coordC, chunkC);
+  // addChunk(coordD, chunkD);
+
+  buildMesh(coordA);
+  buildMesh(coordB);
+  // buildMesh(coordC);
+  // buildMesh(coordD);
+
+  // std::cout << "--- Remove boundary block ---" << std::endl;
+  // setBlock(0, 0, 0, BLOCK_AIR);
+
+  // std::cout << "--- Restore boudary block ---" << std::endl;
+  // setBlock(0, 0, 0, BLOCK_STONE);
+
+  std::cout << "--- Change multiple blocks ---" << std::endl;
+
+  setBlock(0, 8, 8, BLOCK_AIR);
+
+
+  std::cout << "Dirty chunks: " << dirtyChunks_.size() << std::endl;
+}
+
 
 // 古いコード
 void  DrawWorld::calcVertex(const ChunkCoord& coord,
-                            std::vector<Vertex>& vertices) const
+                            std::vector<Vertex>& vertices, int face) const
 {
   vertices.clear();
 
@@ -624,7 +893,7 @@ void  DrawWorld::calcVertex(const ChunkCoord& coord,
         if (id == BLOCK_AIR)
           continue;
 
-        float layer = getTextureLayer(id);
+        float layer = getTextureLayer(id, face);
 
         for (int face = 0; face < 6; ++face)
         {

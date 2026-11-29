@@ -26,10 +26,26 @@ glfwInitHint(GLFW_COCOA_CHDIR_RESOURCES, GLFW_FALSE);
 
 	// glfw: window creation
   // ---------------------
+  GLFWmonitor*  monitor = glfwGetPrimaryMonitor();
+  if (monitor == NULL)
+  {
+    glfwTerminate();
+    throw std::runtime_error("Failed to get primary monitor");
+  }
+
+  const GLFWvidmode*  mode = glfwGetVideoMode(monitor);
+  if (mode == NULL)
+  {
+    glfwTerminate();
+    throw std::runtime_error("Failed to get video mode");
+  }
+
+  width_ = mode->width;
+  height_ = mode->height;
   window_ = glfwCreateWindow(width_,
                              height_,
                              "ft_vox",
-                             NULL,
+                             monitor,
                              NULL);
 	if (window_ == NULL)
 	{
@@ -37,10 +53,11 @@ glfwInitHint(GLFW_COCOA_CHDIR_RESOURCES, GLFW_FALSE);
     throw std::runtime_error("Failed to create GLFW window");
 	}
 	glfwMakeContextCurrent(window_);
-  glfwSwapInterval(1);
+  glfwSwapInterval(0);
   glfwSetWindowUserPointer(window_, this);
   glfwSetFramebufferSizeCallback(window_, Window::framebufferSizeCallback);
   glfwSetInputMode(window_, GLFW_CURSOR, GLFW_CURSOR_DISABLED); // マウスの移動量取得
+  // glfwSetInputMode(window_, GLFW_CURSOR, GLFW_CURSOR_NORMAL); // マウスの移動量取得
 
 	// glad: OpenGL関数を呼び出す前にGLADを初期化する
   // -----------------------------------------
@@ -76,8 +93,10 @@ GLFWwindow*  Window::getWindow() const
   return (window_);
 }
 
-void Window::processInput(float& textureScale, Camera& camera, float deltaTime)
+void Window::processInput(Camera& camera, float deltaTime,
+                          DrawWorld& world, RenderState& state)
 {
+  (void)world;
   // esc
 	if (glfwGetKey(window_, GLFW_KEY_ESCAPE) == GLFW_PRESS)
 		glfwSetWindowShouldClose(window_, true);
@@ -94,38 +113,60 @@ void Window::processInput(float& textureScale, Camera& camera, float deltaTime)
   // [↓] x軸下回転
   if (glfwGetKey(window_, GLFW_KEY_DOWN) == GLFW_PRESS)
     camera.turnDown(deltaTime);
-  
+
+  // [Z] 20倍速
+  float moveDelta = deltaTime;
+  if (glfwGetKey(window_, GLFW_KEY_Z) == GLFW_PRESS)
+  {
+    moveDelta *= 20.0f;
+  }
+
   // [A] 左へ移動
   if (glfwGetKey(window_, GLFW_KEY_A) == GLFW_PRESS)
-    camera.moveLeft(deltaTime);
+    camera.moveLeft(moveDelta);
   // [D] 右へ移動
   if (glfwGetKey(window_, GLFW_KEY_D) == GLFW_PRESS)
-    camera.moveRight(deltaTime);
+    camera.moveRight(moveDelta);
   // [W] 前へ移動
   if (glfwGetKey(window_, GLFW_KEY_W) == GLFW_PRESS)
-    camera.moveForward(deltaTime);
+    camera.moveForward(moveDelta);
   // [S] 後ろへ移動
   if (glfwGetKey(window_, GLFW_KEY_S) == GLFW_PRESS)
-    camera.moveBackward(deltaTime);
+    camera.moveBackward(moveDelta);
   // [Space] 上へ移動
   if (glfwGetKey(window_, GLFW_KEY_SPACE) == GLFW_PRESS)
-    camera.moveUp(deltaTime);
+    camera.moveUp(moveDelta);
   // [Right Shift] 下へ移動
   if (glfwGetKey(window_, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS)
-    camera.moveDown(deltaTime);
-
-  // [C] Textureを細かくする
-  if (glfwGetKey(window_, GLFW_KEY_C) == GLFW_PRESS)
-    textureScale *= 1.01f;
-  // [V] Textureを大きくする
-  if (glfwGetKey(window_, GLFW_KEY_V) == GLFW_PRESS)
-    textureScale *= 0.99f;
+    camera.moveDown(moveDelta);
 
   // tab判定
   tabJudge();
 
   // マウス操作
   mouseOperate(camera);
+
+  // // 描画距離
+  // // [1] Short(3チャンク)
+  // if (glfwGetKey(window_, GLFW_KEY_1) == GLFW_PRESS)
+  //   world.setRenderRadius(3);
+
+  // // [2] Medium(5チャンク)
+  // if (glfwGetKey(window_, GLFW_KEY_2) == GLFW_PRESS)
+  //   world.setRenderRadius(5);
+
+  // // [3] Long(16チャンク)
+  // if (glfwGetKey(window_, GLFW_KEY_3) == GLFW_PRESS)
+  //   world.setRenderRadius(16);
+
+  
+  // FPS hud
+  bool  is4Pressed = (glfwGetKey(window_, GLFW_KEY_4) == GLFW_PRESS);
+  if (is4Pressed && !state.is4KeyPressed)
+  {
+    state.hudVisible = !state.hudVisible;
+  }
+  state.is4KeyPressed = is4Pressed;
 }
 
 // tab判定
@@ -180,8 +221,6 @@ float Window::getAspectRatio() const
 // ウィンドウのサイズが変更されるたびに呼び出されるコールバック関数
 void  Window::framebufferSizeCallback(GLFWwindow *window, int width, int height)
 {
-	// (void)window;
-
   // OpenGLにレンダリングウィンドウのサイズを伝える
 	// 最初の２つの引数でウィンドウの左下隅の位置を設定する
 	glViewport(0, 0, width, height);
@@ -192,3 +231,12 @@ void  Window::framebufferSizeCallback(GLFWwindow *window, int width, int height)
   self->height_ = height;
 }
 
+  int Window::getWidth() const
+  {
+    return width_;
+  }
+
+  int Window::getHeight() const
+  {
+    return height_;
+  }

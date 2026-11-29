@@ -17,7 +17,8 @@ CXXFLAGS	= -Wall -Wextra -Werror -std=c++17 \
 			  		-I./includes \
 			  		-I$(GLAD_DIR)/include \
 			  		-MMD -MP
-# CXXFLAGS += -DDEBUG_NORMAL_MESH
+# CXXFLAGS += -DDEBUG_RENDER_STATS
+CXXFLAGS += -DDEBUG_FAST_DAY_NIGHT
 
 CFLAGS		= -Wall -Wextra -Werror \
 			  		-I./includes \
@@ -53,8 +54,15 @@ SRCS	= $(GLAD_DIR)/src/glad.c \
 				srcs/voxel/ChunkMesh.cpp \
 				srcs/voxel/ChunkData.cpp \
 				srcs/voxel/VoxCommon.cpp \
+				srcs/voxel/SkyBox.cpp \
 				srcs/world/TerrainGenerator.cpp \
-				srcs/world/DrawWorld.cpp
+				srcs/world/DrawWorld.cpp \
+				srcs/world/PerlinNoise.cpp \
+				srcs/world/ChunkLoader.cpp \
+				srcs/world/SunMoon.cpp \
+				srcs/graphics/OpenGLSettings.cpp \
+				srcs/graphics/RenderHelpers.cpp \
+				srcs/graphics/Hud.cpp
 
 OBJS	= $(SRCS:.cpp=.o)
 OBJS	:= $(OBJS:.c=.o)
