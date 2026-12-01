@@ -17,6 +17,7 @@ void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
   const int trunkHeight = 5;        // 幹の高さ
   const int maxRadius = 2;          // 葉の最大幅
   std::array<TreeInfo, 9> trees{};  // 周りも含めて9本分保存
+  const int chunkMinY = cy * VOXEL_CHUNK_SIZE;
 
   // 9本の木のデータを保存
   for (int j = 0; j < 3; ++j)
@@ -46,6 +47,7 @@ void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
     {
       int worldX = cx * VOXEL_CHUNK_SIZE + x;        
       int groundHeight = getGroundHeight(worldX, worldZ);
+      int maxBlockY = std::max(0, groundHeight);
       BiomeType biome = getBiome(worldX, worldZ);
 
       // 候補を絞る
@@ -62,11 +64,15 @@ void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
 
         if (dx > maxRadius || dz > maxRadius)
           continue;
-        
+
         candidates[candidateCount] = {&tree, dx, dz};
         ++candidateCount;
+        maxBlockY = std::max(maxBlockY, tree.height + 1);
       }
       
+      if (chunkMinY > maxBlockY)
+        continue;
+
       for (int y = 0; y < VOXEL_CHUNK_SIZE; ++y)
       {
         BlockID id = BLOCK_AIR;

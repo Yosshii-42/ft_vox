@@ -13,6 +13,8 @@ void  TextureArray::load(const std::vector<std::string>& paths)
   if (paths.empty())
     throw std::runtime_error("No texture paths provided: block");
 
+  stbi_set_flip_vertically_on_load(true);
+
   int width = 0;
   int height = 0;
   int channels = 0;
@@ -76,6 +78,8 @@ void  TextureArray::load(const std::vector<std::string>& paths)
     stbi_image_free(pixels);
   }
 
+  stbi_set_flip_vertically_on_load(false);
+  
   // glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
   // glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
   // glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);

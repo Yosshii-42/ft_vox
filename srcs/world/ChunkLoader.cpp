@@ -36,6 +36,14 @@ static long long  distanceSquared(const ChunkCoord& coord, const ChunkCoord& cen
 
 void  ChunkLoader::workerLoop()
 {
+  #ifdef DEBUG_CHUNK_GENERATION
+  int     emptyCount = 0;
+  int     nonEmptyCount = 0;
+  double  emptyTotalMs = 0.0;
+  double  nonEmptyTotalMs = 0.0;
+  constexpr int GENERATION_LOG_INTERVAL = 1000;
+  #endif
+
   while (true)
   {
     ChunkCoord  coord;
@@ -75,8 +83,44 @@ void  ChunkLoader::workerLoop()
 
     std::unique_ptr<ChunkData>  chunk = std::make_unique<ChunkData>();
     // ロックなし：時間のかかるチャンク生成
+
+    #ifdef DEBUG_CHUNK_GENERATION
+    auto  generateStart = std::chrono::steady_clock::now();
+    #endif
+
     generator_.generateChunk(coord.x, coord.y, coord.z, *chunk);
-  
+
+    #ifdef DEBUG_CHUNK_GENERATION
+    auto  generateEnd = std::chrono::steady_clock::now();
+    double generateMs = std::chrono::duration<double, std::milli>(generateEnd - generateStart).count();
+
+    if (chunk->isEmpty())
+    {
+      ++emptyCount;
+      emptyTotalMs += generateMs;
+    }
+    else
+    {
+      ++nonEmptyCount;
+      nonEmptyTotalMs += generateMs;
+    }
+ 
+    if (emptyCount + nonEmptyCount == GENERATION_LOG_INTERVAL)
+    {
+      std::cout << "[Chunk Generation]" << "\n"
+                << "Empty chunks     : " << emptyCount << "\n"
+                << "Non-empty chunks : " << nonEmptyCount << "\n"
+                << "Empty avg        : " << (emptyCount == 0 ? 0 : emptyTotalMs / emptyCount) << " ms\n"
+                << "Non-empty avg    : " << (nonEmptyCount == 0 ? 0 :  nonEmptyTotalMs / nonEmptyCount) << " ms\n"
+                << "Total avg        : " << (emptyTotalMs + nonEmptyTotalMs) / GENERATION_LOG_INTERVAL << " ms\n"
+                << "-------------------------------------------\n";
+      emptyCount = 0;
+      nonEmptyCount = 0;
+      emptyTotalMs = 0.0;
+      nonEmptyTotalMs = 0.0;
+    }
+    #endif
+
     ChunkResult result{coord, std::move(chunk)};  // ここでchunkはnullptr
     {
       std::lock_guard<std::mutex>  lock(mutex_);
