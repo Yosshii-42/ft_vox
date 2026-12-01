@@ -19,6 +19,8 @@ CXXFLAGS	= -Wall -Wextra -Werror -std=c++17 \
 			  		-MMD -MP
 # CXXFLAGS += -DDEBUG_RENDER_STATS
 CXXFLAGS += -DDEBUG_FAST_DAY_NIGHT
+# CXXFLAGS += -DDEBUG_CHUNK_GENERATION
+
 
 CFLAGS		= -Wall -Wextra -Werror \
 			  		-I./includes \

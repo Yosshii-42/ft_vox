@@ -15,15 +15,6 @@ DrawWorld::DrawWorld(TerrainGenerator& generator)
 
 DrawWorld::~DrawWorld() {}
 
-// radius
-// void  DrawWorld::setRenderRadius(int radius)
-// {
-//   if (radius < 1 || radius == renderRadius_)
-//     return;
-
-//   renderRadius_ = radius;
-// }
-
 int DrawWorld::getRenderRadius() const
 {
   return (renderRadius_);
@@ -226,9 +217,14 @@ void  DrawWorld::collectLoadedChunks()
       pendingChunks_.erase(result.coord);
       continue;
     }
+
+    const bool  isEmpty = result.chunk->isEmpty();
     addChunk(result.coord, std::move(result.chunk));
     pendingChunks_.erase(result.coord);
 
+    if (isEmpty)
+      continue;
+    
     // メッシュの新規生成・再構築が必要なチャンク
     markChunkDirty(result.coord);
     const ChunkCoord  neighbors[] = {
@@ -242,7 +238,8 @@ void  DrawWorld::collectLoadedChunks()
 
     for (const ChunkCoord& neighbor : neighbors)
     {
-      if (getChunk(neighbor) != nullptr)
+      const ChunkData*  neighborChunk = getChunk(neighbor);
+      if (neighborChunk != nullptr && !neighborChunk->isEmpty())
         markChunkDirty(neighbor);
     }
   }
@@ -285,13 +282,20 @@ void  DrawWorld::unloadFarChunks(int centerCx, int centerCz)
 // mesh upload()はメインスレッドで呼び出す
 void  DrawWorld::buildMesh(const ChunkCoord& coord)
 {
-  if (getChunk(coord) == nullptr)
+  const ChunkData*  chunkData = getChunk(coord);   
+  if (chunkData == nullptr)
     return;
+  
+  if (chunkData->isEmpty())
+  {
+    meshes_.erase(coord);
+    return;
+  }
     
   std::vector<Vertex> vertices;
 
   #ifdef DEBUG_NORMAL_MESH
-    // calcVertex(coord, vertices, face);
+    calcVertex(coord, vertices, face);
   #else
     for (int face = 0; face < 6; ++face)
     {
