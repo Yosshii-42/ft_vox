@@ -9,5 +9,5 @@ uniform sampler2D fontTexture;
 void main()
 {
   vec4  texColor = texture(fontTexture, texCoord);
-  FragColor = vec4(1.0, 1.0, 1.0, texColor.a);
+  FragColor = vec4(1.0, 0.65, 0.0, texColor.a);
 }

@@ -23,6 +23,8 @@ constexpr BlockID BLOCK_SAND      = 7;
 constexpr BlockID BLOCK_SNOW      = 8;
 constexpr BlockID BLOCK_SNOW_DIRT = 9;
 
+constexpr BlockID BLOCK_CACTUS    = 10;
+
 constexpr BlockID BLOCK_ERROR = 255;
 
 // Biome type
@@ -32,6 +34,14 @@ enum class BiomeType : std::uint8_t
   FOREST,
   DESERT,
   SNOW_MOUNTAINS
+};
+
+enum class VegetationType : std::uint8_t
+{
+  NONE,
+  DECIDUOUS,  // 広葉樹
+  CACTUS,
+  CONIFER     // 針葉樹
 };
 
 // チャンク座標。TerrainGenerator の (cx, cy, cz) に対応する

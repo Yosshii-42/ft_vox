@@ -18,7 +18,9 @@ namespace TexturePaths
     "textures/sand.png",      // 9
     "textures/snow.png",      // 10
     "textures/snow_side.png", // 11
-    "textures/snow_dirt.png"  // 12
+    "textures/snow_dirt.png", // 12
+    "textures/cactus.png",    // 13
+    "textures/cactus_side.png"// 14
   };
 
   const std::vector<std::string> skybox = {
