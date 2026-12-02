@@ -1,14 +1,14 @@
 #include "world/TerrainGenerator.hpp"
 
 #include "voxel/ChunkData.hpp"
+#include "world/PerlinNoise.hpp"
 #include <cmath>
 #include <algorithm>
 #include <limits>
 
 TerrainGenerator::TerrainGenerator(Seed seed)
-  : seed_(seed)
+  : seed_(seed), perlin_(seed)
 {
-  (void)seed_;
 }
 
 void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
@@ -153,7 +153,7 @@ void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
 
 VegetationType  TerrainGenerator::getVegetationType(int posX, int posZ, BiomeType biome) const
 {
-  unsigned int  value = hashCoords(posX, posZ) % 100u;
+  const std::uint64_t value = hashCoords(posX, posZ, seed_ ^ 0xbf58476d1ce4e5b9ULL) % 100u;
 
   switch (biome)
   {
@@ -179,7 +179,7 @@ int TerrainGenerator::getVegetationHeight(int posX, int posZ, VegetationType typ
     case VegetationType::DECIDUOUS:
     return 5;
     case VegetationType::CACTUS:
-      return static_cast<int>(hashCoords(posX, posZ) % 3 + 2u);
+      return static_cast<int>(hashCoords(posX, posZ, seed_ ^ 0x94d049bb133111ebULL) % 3u + 2u);
     case VegetationType::CONIFER:
       return 0;
   }
@@ -202,32 +202,14 @@ BiomeType TerrainGenerator::getBiome(int worldX, int worldZ) const
   return BiomeType::SNOW_MOUNTAINS;
 }
 
-// bool  TerrainGenerator::shouldGenerateTree(int treeX, int treeZ, BiomeType biome) const
-// {
-//   unsigned int  value = hashCoords(treeX, treeZ) % 100u;
-
-//   switch (biome)
-//   {
-//     case (BiomeType::FOREST):
-//       return (value < 80u);
-//     case (BiomeType::PLAINS):
-//       return (value < 10u);
-//     case (BiomeType::SNOW_MOUNTAINS):
-//       return (value < 5u); 
-//     case (BiomeType::DESERT):
-//       return (false);
-//   }
-//   return false;
-// }
-
 int TerrainGenerator::getTreeOffsetX(int treeX, int treeZ) const
 {
-  return static_cast<int>(hashCoords(treeX, treeZ) % 5u) - 2;
+  return static_cast<int>(hashCoords(treeX, treeZ, seed_) % 5u) - 2;
 }
 
 int TerrainGenerator::getTreeOffsetZ(int treeX, int treeZ) const
 {
-  return static_cast<int>(hashCoords(treeX + 1, treeZ) % 5u) - 2;
+  return static_cast<int>(hashCoords(treeX, treeZ, seed_ ^ 0x9e3779b97f4a7c15ULL) % 5u) - 2;
 }
 
 int TerrainGenerator::getGroundHeight(int worldX, int worldZ) const
