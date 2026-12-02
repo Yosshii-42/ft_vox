@@ -8,17 +8,17 @@ class ChunkData;
 
 class TerrainGenerator {
 private:
-  struct TreeInfo {
-    int   actualX;
-    int   actualZ;
-    int   height;
-    bool  canGenerate;
+  struct VegetationInfo {
+    int             actualX;
+    int             actualZ;
+    int             height;
+    VegetationType  type;
   };
 
-  struct TreeCandidate {
-    const TreeInfo* treePtr;
-    int             dx;
-    int             dz;
+  struct VegetationCandidate {
+    const VegetationInfo* vegetationPtr;
+    int                   dx;
+    int                   dz;
   };
 
   Seed        seed_;
@@ -26,7 +26,9 @@ private:
 
   int       getGroundHeight(int worldX, int worldZ) const;
   BiomeType getBiome(int worldX, int worldZ) const;
-  bool      shouldGenerateTree(int treeX, int treeZ, BiomeType biome) const;
+  VegetationType  getVegetationType(int posX, int posZ, BiomeType biome) const;
+  int       getVegetationHeight(int posX, int posZ, VegetationType type) const;
+  // bool      shouldGenerateTree(int treeX, int treeZ, BiomeType biome) const;
   int       getTreeOffsetX(int treeX, int treeZ) const;
   int       getTreeOffsetZ(int treeX, int treeZ) const;
 

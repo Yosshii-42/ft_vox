@@ -393,6 +393,9 @@ float DrawWorld::getTextureLayer(BlockID id, int face) const
     if (face == 3)              return 10.0f; // snow.png
     if (face == 2)              return 0.0f;  // dirt.png
     return 12.0f;                             // snow_dirt.png
+  case BLOCK_CACTUS:
+    if (face == 2 || face == 3) return 13.0f; // cactus.png
+    return 14.0f;                             // cactus_side.png
   default:                      return 0.0f;
   }
 }
