@@ -70,9 +70,6 @@ LocalCoord  toLocalCoord(int bx, int by, int bz);
 int floorDiv(int a);
 int positiveMod(int a);
 
-// seed
-using Seed = std::uint64_t;
-
 // チャンク内の配列添字
 inline int  blockIndex(int x, int y, int z)
 {
@@ -91,12 +88,17 @@ inline bool  isOutsideRadius(int x, int z, const ChunkCoord& center, int radius)
   return false;
 }
 
-// 再現可能なランダム値を作る
-inline unsigned int  hashCoords(int ix, int iz)
-{
-  unsigned int  h = static_cast<unsigned int>(ix) * 374761393u +
-                    static_cast<unsigned int>(iz) * 668265263u;
+// seed
+using Seed = std::uint64_t;
 
-  h = (h ^ (h >> 12)) * 1274126177u;
-  return (h ^ (h >> 16));
+// 再現可能なランダム値を作る
+// inline unsigned int  hashCoords(int ix, int iz)
+inline std::uint64_t  hashCoords(int ix, int iz, Seed seed)
+{
+  std::uint64_t h = static_cast<uint64_t>(ix) * 374761393u +
+                    static_cast<uint64_t>(iz) * 668265263u + seed;
+
+  h = (h ^ (h >> 30)) * 0xbf58476d1ce4e5b9ULL;
+  h = (h ^ (h >> 27)) * 0x94d049bb133111ebULL;
+  return h ^ (h >> 31);
 }

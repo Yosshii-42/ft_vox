@@ -2,13 +2,15 @@
 #include "voxel/VoxCommon.hpp"
 #include <cmath>
 
-PerlinNoise::PerlinNoise() {}
+PerlinNoise::PerlinNoise(Seed seed)
+  : seed_(seed)
+{}
 
 PerlinNoise::~PerlinNoise() {}
 
-double  PerlinNoise::gradientDot(int ix, int iz, double dx, double dz)
+double  PerlinNoise::gradientDot(int ix, int iz, double dx, double dz) const
 {
-  switch (hashCoords(ix, iz) % 4u)
+  switch (hashCoords(ix, iz, seed_) % 4u)
   {
     case 0: return dx;
     case 1: return -dx;
