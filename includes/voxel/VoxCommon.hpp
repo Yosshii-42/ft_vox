@@ -11,21 +11,24 @@ constexpr int VOXEL_CHUNK_VOLUME =
 // Block type
 using BlockID = std::uint8_t;
 
-constexpr BlockID BLOCK_AIR       = 0;
-constexpr BlockID BLOCK_DIRT      = 1;
-constexpr BlockID BLOCK_STONE     = 2;
-constexpr BlockID BLOCK_BEDROCK   = 3;
-constexpr BlockID BLOCK_WOOD      = 4;
+constexpr BlockID BLOCK_AIR           = 0;
+constexpr BlockID BLOCK_DIRT          = 1;
+constexpr BlockID BLOCK_STONE         = 2;
+constexpr BlockID BLOCK_BEDROCK       = 3;
+constexpr BlockID BLOCK_WOOD          = 4;
 
-constexpr BlockID BLOCK_LEAVES    = 5;
-constexpr BlockID BLOCK_GRASS     = 6;
-constexpr BlockID BLOCK_SAND      = 7;
-constexpr BlockID BLOCK_SNOW      = 8;
-constexpr BlockID BLOCK_SNOW_DIRT = 9;
+constexpr BlockID BLOCK_LEAVES        = 5;
+constexpr BlockID BLOCK_GRASS         = 6;
+constexpr BlockID BLOCK_SAND          = 7;
+constexpr BlockID BLOCK_SNOW          = 8;
+constexpr BlockID BLOCK_SNOW_DIRT     = 9;
 
-constexpr BlockID BLOCK_CACTUS    = 10;
+constexpr BlockID BLOCK_CACTUS        = 10;
+constexpr BlockID BLOCK_SPRUCE_LOG    = 11;
+constexpr BlockID BLOCK_SPRUCE_LEAVES = 12;
 
-constexpr BlockID BLOCK_ERROR = 255;
+
+constexpr BlockID BLOCK_ERROR         = 255;
 
 // Biome type
 enum class BiomeType : std::uint8_t

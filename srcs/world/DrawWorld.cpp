@@ -396,6 +396,10 @@ float DrawWorld::getTextureLayer(BlockID id, int face) const
   case BLOCK_CACTUS:
     if (face == 2 || face == 3) return 13.0f; // cactus.png
     return 14.0f;                             // cactus_side.png
+  case BLOCK_SPRUCE_LOG:
+    if (face == 2 || face == 3) return 5.0f;  // wood_top.png
+    return 15.0f;                             // spruce_log.png
+  case BLOCK_SPRUCE_LEAVES:     return 16.0f; // spruce_leaves.png
   default:                      return 0.0f;
   }
 }

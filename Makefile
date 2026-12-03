@@ -57,6 +57,7 @@ SRCS	= $(GLAD_DIR)/src/glad.c \
 				srcs/voxel/VoxCommon.cpp \
 				srcs/voxel/SkyBox.cpp \
 				srcs/world/TerrainGenerator.cpp \
+				srcs/world/VegetationGenerator.cpp \
 				srcs/world/DrawWorld.cpp \
 				srcs/world/PerlinNoise.cpp \
 				srcs/world/ChunkLoader.cpp \
