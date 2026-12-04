@@ -9,19 +9,22 @@ class ChunkData;
 class VegetationGenerator {
 private:
   Seed  seed_;
-  static constexpr int  MAX_RADIUS = 2;
 
   int             getTreeOffsetX(int treeX, int treeZ) const;
   int             getTreeOffsetZ(int treeX, int treeZ) const;
   VegetationType  getVegetationType(int posX, int posZ, BiomeType biome) const;
   int             getVegetationHeight(int posX, int posZ, VegetationType type) const;
+  int             getVegetationRadius(int posX, int posZ, 
+                                      VegetationType type, int vegetationHeight) const;
 
 public:
   // 植物の情報
   struct VegetationInfo {
     int             actualX;
     int             actualZ;
-    int             height;
+    int             groundHeight;
+    int             vegetationHeight;
+    int             radius;
     VegetationType  type;
   };
 
@@ -60,8 +63,12 @@ public:
       const std::array<VegetationInfo, 9>& vegetations,
       int worldX, int worldZ) const;
   
- // 地形のBlockIDに植生を反映する
+  // 地形のBlockIDに植生を反映する
   BlockID applyVegetation(
-      BlockID id, int worldY, int groundHeight,
-      const VegetationColumn& column) const;
+      BlockID id, int worldY, const VegetationColumn& column) const;
+
+  BlockID getDeciduousBlock(BlockID id, int worldY, int heightCenter,
+                            int dx, int dz, int maxRadius, bool isTrunk) const;
+
+  BlockID getCactusBlock(BlockID id, bool isTrunk) const;
 };
