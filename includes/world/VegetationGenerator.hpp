@@ -66,9 +66,13 @@ public:
   // 地形のBlockIDに植生を反映する
   BlockID applyVegetation(
       BlockID id, int worldY, const VegetationColumn& column) const;
-
+  // 広葉樹生成
   BlockID getDeciduousBlock(BlockID id, int worldY, int heightCenter,
                             int dx, int dz, int maxRadius, bool isTrunk) const;
-
+  // サボテン生成
   BlockID getCactusBlock(BlockID id, bool isTrunk) const;
+  // 針葉樹生成
+  BlockID getConiferBlock(BlockID id, int worldY, bool isTrunk,
+                          const VegetationCandidate& candidate) const;
+
 };

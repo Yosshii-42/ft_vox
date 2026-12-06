@@ -1,4 +1,27 @@
 #include "world/VegetationGenerator.hpp"
+#include <algorithm>
+
+namespace
+{
+  constexpr std::array<std::array<int, 15>, 9>  CONIFER_RADIUS_TABLE = {{
+    {0, 1, 1, 2, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,},
+    {0, 1, 1, 2, 1,  2, -1, -1, -1, -1, -1, -1, -1, -1, -1,},
+    {0, 1, 1, 2, 1,  2,  2, -1, -1, -1, -1, -1, -1, -1, -1,},
+    {0, 1, 1, 2, 1,  2,  1,  2, -1, -1, -1, -1, -1, -1, -1,},
+    {0, 1, 1, 2, 1,  2,  1,  2, -1, -1, -1, -1, -1, -1, -1,},
+    {0, 1, 1, 2, 1,  2,  2,  3, -1, -1, -1, -1, -1, -1, -1,},
+    {0, 1, 1, 2, 1,  2,  2,  3,  2,  3, -1, -1, -1, -1, -1,},
+    {0, 1, 1, 2, 1,  2,  2,  3,  2,  3, -1, -1, -1, -1, -1,},
+    {0, 1, 1, 2, 1,  2,  2,  3,  2,  3,  2,  3, -1, -1, -1,}
+  }};
+// 9行（高さ7〜15）
+// 各行15要素
+// 頂点は半径0
+// 葉の生成範囲内で幹が露出しない
+// 高さ7〜11の最大半径は2
+// 高さ12〜15の最大半径は3
+// 未使用部分は -1
+}
 
 VegetationGenerator::VegetationGenerator(Seed seed)
   : seed_(seed)
@@ -28,7 +51,7 @@ VegetationType  VegetationGenerator::getVegetationType(
     case (BiomeType::PLAINS):
       return (value < 10u) ? VegetationType::DECIDUOUS : VegetationType::NONE;
     case (BiomeType::SNOW_MOUNTAINS):
-      return (value < 5u) ? VegetationType::DECIDUOUS : VegetationType::NONE;
+      return (value < 30u) ? VegetationType::CONIFER : VegetationType::NONE;
     case (BiomeType::DESERT):
       return (value < 10u) ? VegetationType::CACTUS : VegetationType::NONE;
   }
@@ -47,12 +70,12 @@ int VegetationGenerator::getVegetationHeight(
     case VegetationType::CACTUS:
       return static_cast<int>(hashCoords(posX, posZ, seed_ ^ 0x94d049bb133111ebULL) % 3u + 2u);
     case VegetationType::CONIFER:
-      return 0;
+      return static_cast<int>(hashCoords(posX, posZ, seed_ ^ 0x93d049bb133111ebULL) % 9u + 7u);
   }
   return 0;
 }
 
-int VegetationGenerator::getVegetationRadius(int, int, VegetationType type, int) const
+int VegetationGenerator::getVegetationRadius(int, int, VegetationType type, int vegetationHeight) const
 {
   switch (type)
   {
@@ -63,7 +86,10 @@ int VegetationGenerator::getVegetationRadius(int, int, VegetationType type, int)
     case VegetationType::CACTUS:
       return 0;
     case VegetationType::CONIFER:
-      return 0;
+    {
+      const std::array<int, 15>& radii = CONIFER_RADIUS_TABLE[vegetationHeight - 7];
+      return *std::max_element(radii.begin(), radii.end());
+    }
   }
   return 0;
 }
@@ -161,6 +187,9 @@ BlockID VegetationGenerator::applyVegetation(
       case VegetationType::DECIDUOUS:
         id = getDeciduousBlock(id, worldY, heightCenter, dx, dz, maxRadius, isTrunk);
         break;
+      case VegetationType::CONIFER:
+        id = getConiferBlock(id, worldY, isTrunk, candidate);
+        break;
       default:
         break;
     }
@@ -170,7 +199,7 @@ BlockID VegetationGenerator::applyVegetation(
 }
 
 BlockID VegetationGenerator::getDeciduousBlock(BlockID id, int worldY, int heightCenter,
-                            int dx, int dz, int maxRadius, bool isTrunk) const
+                                               int dx, int dz, int maxRadius, bool isTrunk) const
 {
   const int radius = (worldY == heightCenter) ? maxRadius : 1;
   if (isTrunk)
@@ -189,4 +218,38 @@ BlockID VegetationGenerator::getCactusBlock(BlockID id, bool isTrunk) const
   if (isTrunk)
     return BLOCK_CACTUS;
   return id;
+}
+
+BlockID VegetationGenerator::getConiferBlock(BlockID id, int worldY, bool isTrunk,
+                                             const VegetationCandidate& candidate) const
+{
+  const VegetationInfo* info = candidate.vegetationPtr;
+  const int groundHeight = info->groundHeight;
+  const int vegetationHeight = info->vegetationHeight;
+  const int topY = groundHeight + vegetationHeight;
+
+  if (isTrunk &&  worldY < topY)
+    return BLOCK_CONIFER_LOG;
+  if (id != BLOCK_AIR)
+    return id;
+
+  const int distanceFromTop = topY - worldY;
+  if (distanceFromTop < 0 || vegetationHeight <= distanceFromTop)
+    return id;
+  const int currentRadius = CONIFER_RADIUS_TABLE[vegetationHeight - 7][distanceFromTop];
+  if (currentRadius < 0)
+    return id;
+
+  const int leavesStartY = groundHeight + vegetationHeight / 3 + 1;
+  if (worldY < leavesStartY || topY < worldY)
+    return id;
+
+  const int dx = candidate.dx;
+  const int dz = candidate.dz;
+  if (dx > currentRadius || dz > currentRadius)
+    return id;
+  if (currentRadius > 0 && dx == currentRadius && dz == currentRadius)
+    return id;
+
+  return BLOCK_CONIFER_LEAVES_SNOW;  
 }
