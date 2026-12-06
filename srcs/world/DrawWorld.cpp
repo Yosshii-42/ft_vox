@@ -294,19 +294,19 @@ void  DrawWorld::buildMesh(const ChunkCoord& coord)
     
   std::vector<Vertex> vertices;
 
+  for (int face = 0; face < 6; ++face)
+  {
   #ifdef DEBUG_NORMAL_MESH
     calcVertex(coord, vertices, face);
   #else
-    for (int face = 0; face < 6; ++face)
-    {
       if (face == 0 || face == 1)
         calcGreedyVertexUVx(coord, vertices, face);
       else if (face == 2 || face == 3)
         calcGreedyVertexUVy(coord, vertices, face);
       else
         calcGreedyVertexUVz(coord, vertices, face);
-    }
   #endif
+  }
 
   ChunkMesh*  mesh = getMesh(coord);
   if (mesh != nullptr)
@@ -396,10 +396,14 @@ float DrawWorld::getTextureLayer(BlockID id, int face) const
   case BLOCK_CACTUS:
     if (face == 2 || face == 3) return 13.0f; // cactus.png
     return 14.0f;                             // cactus_side.png
-  case BLOCK_SPRUCE_LOG:
+  case BLOCK_CONIFER_LOG:
     if (face == 2 || face == 3) return 5.0f;  // wood_top.png
-    return 15.0f;                             // spruce_log.png
-  case BLOCK_SPRUCE_LEAVES:     return 16.0f; // spruce_leaves.png
+    return 15.0f;                             // conifer_log.png
+  case BLOCK_CONIFER_LEAVES:    return 16.0f; // conifer_leaves.png
+  case BLOCK_CONIFER_LEAVES_SNOW: 
+    if (face == 2)              return 16.0f; // conifer_leaves.png
+    if (face == 3)              return 10.0;  // snow.png
+    return 17.0f;                             // conifer_leaves_snow.png
   default:                      return 0.0f;
   }
 }

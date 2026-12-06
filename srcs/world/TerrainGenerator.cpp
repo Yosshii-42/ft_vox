@@ -84,7 +84,7 @@ void  TerrainGenerator::generateChunk(int cx, int cy, int cz,
         }
 
         // 植物を生成する
-        id = vegetationGenerator_.applyVegetation(id, worldY, groundHeight, column);
+        id = vegetationGenerator_.applyVegetation(id, worldY, column);
 
         if (id != BLOCK_AIR)
           chunk.setBlock(x, y, z, id);

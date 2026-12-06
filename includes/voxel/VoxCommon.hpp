@@ -24,8 +24,9 @@ constexpr BlockID BLOCK_SNOW          = 8;
 constexpr BlockID BLOCK_SNOW_DIRT     = 9;
 
 constexpr BlockID BLOCK_CACTUS        = 10;
-constexpr BlockID BLOCK_SPRUCE_LOG    = 11;
-constexpr BlockID BLOCK_SPRUCE_LEAVES = 12;
+constexpr BlockID BLOCK_CONIFER_LOG         = 11;
+constexpr BlockID BLOCK_CONIFER_LEAVES      = 12;
+constexpr BlockID BLOCK_CONIFER_LEAVES_SNOW = 13;
 
 
 constexpr BlockID BLOCK_ERROR         = 255;
