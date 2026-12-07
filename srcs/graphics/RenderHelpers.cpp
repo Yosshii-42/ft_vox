@@ -39,19 +39,19 @@ RenderStats drawWorld(Shader& shader, const TextureArray& tex,
 }
 
 void  drawSkybox(Shader& skyboxShader, const SkyBox& skybox,
-                const Matrices& matrices, const SunMoon& sunMoon)
+                const Matrices& matrices, const SunMoon& sunMoon,
+                float underGroundFactor)
 {
   skyboxShader.use();
-  // texture
-  skyboxShader.setInt("ourTexture", 0);
-  glActiveTexture(GL_TEXTURE0);
   // light
   Vec3  sunDir = sunMoon.getSunDirection();
   skyboxShader.setMat4("view", matrices.skyboxView);
   skyboxShader.setMat4("projection", matrices.projection);
-  skyboxShader.setFloat("sunLightStrength", sunMoon.getSkyLightStrength(sunDir));
+  skyboxShader.setFloat("skyLightStrength", sunMoon.getSkyLightStrength(sunDir));
+  skyboxShader.setFloat("underGroundFactor", underGroundFactor);
+  skyboxShader.setVec3("sunDirection", sunDir.normalize());
   // draw
-  skybox.draw(skyboxShader);
+  skybox.draw();
 }
 
 void  drawCrosshair(Shader& crosshairShader, const Crosshair& crosshair, float aspectRatio)

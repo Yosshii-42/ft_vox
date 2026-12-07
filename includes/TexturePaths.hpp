@@ -26,15 +26,6 @@ namespace TexturePaths
     "textures/conifer_leaves_snow.png"// 17
   };
 
-  const std::vector<std::string> skybox = {
-    "textures/clouds1_east.bmp",
-    "textures/clouds1_west.bmp",
-    "textures/clouds1_up.bmp",
-    "textures/clouds1_down.bmp",
-    "textures/clouds1_north.bmp",
-    "textures/clouds1_south.bmp"   
-  };
-
   const std::string fontset =
     "textures/fontset.png";
 }

@@ -52,7 +52,8 @@ RenderStats drawWorld(Shader& shader, const TextureArray& tex,
                       const DrawWorld& world, const Matrices& matrices,
                       const ChunkCoord& center, const SunMoon& sunMoon);
 void        drawSkybox(Shader& skyboxShader, const SkyBox& skybox,
-                       const Matrices& matrices, const SunMoon& sunMoon);
+                       const Matrices& matrices, const SunMoon& sunMoon,
+                       float underGroundFactor);
 void        drawCrosshair(Shader& crosshairShader, const Crosshair& crosshair,
                           float aspectRatio);
 void        drawHud(Shader& hudShader, const Hud& hud, const std::string& text,

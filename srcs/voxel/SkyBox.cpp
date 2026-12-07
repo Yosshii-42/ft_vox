@@ -1,6 +1,4 @@
 #include "voxel/SkyBox.hpp"
-#include <stb/stb_image.h>
-#include <stdexcept>
 
 SkyBox::SkyBox()
 {
@@ -9,86 +7,8 @@ SkyBox::SkyBox()
 
 SkyBox::~SkyBox()
 {
-  if (textureID_ != 0)
-    glDeleteTextures(1, &textureID_);
   glDeleteBuffers(1, &VBO_);
   glDeleteVertexArrays(1, &VAO_);
-}
-
-void  SkyBox::load(const std::vector<std::string>& paths)
-{
-  if (paths.empty() || paths.size() != 6)
-    throw std::runtime_error("No texture paths provided: cloud");
-
-  if (textureID_ != 0)
-    glDeleteTextures(1, &textureID_);
-  glGenTextures(1, &textureID_);
-  glBindTexture(GL_TEXTURE_CUBE_MAP, textureID_);
-
-  try
-  {
-    int firstWidth = 0;
-    int firstHeight = 0;
-
-    for (size_t i = 0; i < paths.size(); ++i)
-    {
-      int width = 0;
-      int height = 0;
-      int channel = 0;
-
-      unsigned char* pixels = stbi_load(
-        paths[i].c_str(), &width, &height, &channel, STBI_rgb_alpha);
-      if (!pixels)
-        throw std::runtime_error("Failed to load texture: " + paths[i]);
-
-      if (width != height)
-      {
-        stbi_image_free(pixels);
-        throw std::runtime_error("SkyBox texture must be square: " + paths[i]);
-      }
-
-      if (i == 0)
-      {
-        firstHeight = height;
-        firstWidth = width;
-      }
-      else if (width != firstWidth || height != firstHeight)
-      {
-        stbi_image_free(pixels);
-        throw std::runtime_error("SkyBox texture size do not match: " + paths[i]);
-      }
-
-      glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
-                   0,
-                   GL_RGBA8,
-                   width, height, 0,
-                   GL_RGBA,
-                   GL_UNSIGNED_BYTE,
-                   pixels
-      );
-
-      stbi_image_free(pixels);
-    }
-  }
-  catch(const std::exception& e)
-  {
-    glDeleteTextures(1, &textureID_);
-    textureID_ = 0;
-    throw;
-  }
-
-  glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-  glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); // U
-  glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); // V
-  glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-  
-  glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-}
-
-void  SkyBox::bind() const
-{
-  glBindTexture(GL_TEXTURE_CUBE_MAP, textureID_);
 }
 
 void  SkyBox::setupMesh()
@@ -175,10 +95,8 @@ void  SkyBox::setupMesh()
   glBindVertexArray(0);
 }
 
-void  SkyBox::draw(Shader& skyboxShader) const
+void  SkyBox::draw() const
 {
-  skyboxShader.use();
-  bind();
   glDisable(GL_CULL_FACE);
   glDepthFunc(GL_LEQUAL);
   
