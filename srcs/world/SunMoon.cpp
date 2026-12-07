@@ -27,5 +27,5 @@ float SunMoon::getAmbientStrength(const Vec3& sunDir) const
 
 float SunMoon::getSkyLightStrength(const Vec3& sunDir) const
 {
-  return (std::max(0.0f, (sunDir.x + sunDir.y) * 0.25f));
+  return (std::clamp((sunDir.y + 0.15f) / 0.45f, 0.0f, 1.0f));
 }

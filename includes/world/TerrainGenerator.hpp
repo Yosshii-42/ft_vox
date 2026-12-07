@@ -10,14 +10,14 @@ private:
   PerlinNoise         perlin_;
   VegetationGenerator vegetationGenerator_;
 
-  int       getGroundHeight(int worldX, int worldZ) const;
   BiomeType getBiome(int worldX, int worldZ) const;
-
+  
 public:
   TerrainGenerator() = delete;
   explicit TerrainGenerator(Seed seed);
   ~TerrainGenerator() = default;
-
+  
   void  generateChunk(int cx, int cy, int cz,
                       ChunkData& chunk) const;
+  int   getGroundHeight(int worldX, int worldZ) const;
 };

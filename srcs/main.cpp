@@ -50,7 +50,6 @@ int main()
     TextureArray  tex;
     tex.load(TexturePaths::terrain);
     SkyBox  skybox;
-    skybox.load(TexturePaths::skybox);
     Hud     hud;
     hud.load(TexturePaths::fontset);
 
@@ -84,6 +83,14 @@ int main()
       // 変更前のカメラ位置と描画距離を取得
       const ChunkCoord center = camera.getChunkCoord(camera.getPosition());
       int renderRadius = world.getRenderRadius();
+
+      // カメラの深度計算
+      const Vec3  cameraPos = camera.getPosition();
+      const int   groundHeight = generator.getGroundHeight(
+                                    static_cast<int>(std::floor(cameraPos.x)),
+                                    static_cast<int>(std::floor(cameraPos.z)));
+      const float depth = groundHeight - cameraPos.y;
+      const float underGroundFactor = std::clamp(depth / 10.0f, 0.0f, 1.0f);
       
       // チャンクを更新
       #ifndef DEBUG_CHUNK_BOUNDARY
@@ -108,7 +115,7 @@ int main()
       // 描画
       Matrices    matrices = makeMatrices(camera, projection);
       RenderStats stats = drawWorld(worldShader, tex, world, matrices, center, sunMoon); 
-      drawSkybox(skyboxShader, skybox, matrices, sunMoon);
+      drawSkybox(skyboxShader, skybox, matrices, sunMoon, underGroundFactor);
       updateRenderState(state, currentTime, world, stats);
       if (state.hudVisible == true)
       {
