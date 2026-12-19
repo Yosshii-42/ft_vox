@@ -17,6 +17,7 @@ public:
   // operators
   Vec3  operator+(const Vec3& right) const;
   Vec3  operator-(const Vec3& right) const;
+  Vec3  operator-() const;
   Vec3  operator*(float scalar) const;
   Vec3  operator/(float scalar) const;
   Vec3& operator+=(const Vec3& right);

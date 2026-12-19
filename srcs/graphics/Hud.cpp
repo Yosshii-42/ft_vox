@@ -124,7 +124,7 @@ void  Hud::draw(Shader& shader, const std::string& text,
 
       {x + width, y + height, u1, v1},  // C
       {x + width, y         , u1, v0},  // D
-      {x,         y,          u0, v0}  // A
+      {x,         y,          u0, v0}   // A
     };
 
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);

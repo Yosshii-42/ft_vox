@@ -1,3 +1,4 @@
+// 天体の運動・状態管理
 #pragma once
 
 #include "math/Vec3.hpp"
@@ -5,7 +6,7 @@
 class SunMoon {
 private:
 #ifdef DEBUG_FAST_DAY_NIGHT
-  static constexpr float  SUN_CYCLE_TIME = 360.0f;
+  static constexpr float  SUN_CYCLE_TIME = 60.0f;
 #else
   static constexpr float  SUN_CYCLE_TIME = 120.0f;
 #endif
@@ -22,6 +23,9 @@ public:
   void  update(float deltaTime);
   Vec3  getSunDirection() const;
   float getSunLightStrength(const Vec3& sunDir) const;
+  Vec3  getMoonDirection() const;
+  // float getMoonLightStrength(const Vec3& moonDir) const;
+  // Vec3  getSecondMoonDirection() const;
   float getAmbientStrength(const Vec3& sunDir) const;
   float getSkyLightStrength(const Vec3& sunDir) const;
 };

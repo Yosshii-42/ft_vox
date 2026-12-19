@@ -145,20 +145,6 @@ void Window::processInput(Camera& camera, float deltaTime,
 
   // マウス操作
   mouseOperate(camera);
-
-  // // 描画距離
-  // // [1] Short(3チャンク)
-  // if (glfwGetKey(window_, GLFW_KEY_1) == GLFW_PRESS)
-  //   world.setRenderRadius(3);
-
-  // // [2] Medium(5チャンク)
-  // if (glfwGetKey(window_, GLFW_KEY_2) == GLFW_PRESS)
-  //   world.setRenderRadius(5);
-
-  // // [3] Long(16チャンク)
-  // if (glfwGetKey(window_, GLFW_KEY_3) == GLFW_PRESS)
-  //   world.setRenderRadius(16);
-
   
   // FPS hud
   bool  is4Pressed = (glfwGetKey(window_, GLFW_KEY_4) == GLFW_PRESS);

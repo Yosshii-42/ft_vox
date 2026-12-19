@@ -32,6 +32,14 @@ Vec3  Vec3::operator-(const Vec3& right) const {
   return result;
 }
 
+Vec3  Vec3::operator-() const {
+  Vec3  result;
+  result.x = -this->x;
+  result.y = -this->y;
+  result.z = -this->z;
+  return result;
+}
+
 Vec3  Vec3::operator*(float scalar) const {
   Vec3  result;
   result.x = this->x * scalar;
