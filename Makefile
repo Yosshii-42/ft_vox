@@ -63,6 +63,7 @@ SRCS	= $(GLAD_DIR)/src/glad.c \
 				srcs/world/PerlinNoise.cpp \
 				srcs/world/ChunkLoader.cpp \
 				srcs/world/SunMoon.cpp \
+				srcs/world/CelestialBody.cpp \
 				srcs/graphics/OpenGLSettings.cpp \
 				srcs/graphics/RenderHelpers.cpp \
 				srcs/graphics/Hud.cpp

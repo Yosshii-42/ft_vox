@@ -11,6 +11,7 @@
 #include "gl/Crosshair.hpp"
 // #include "world/DrawWorld.hpp"
 #include "world/SunMoon.hpp"
+#include "world/CelestialBody.hpp"
 #include "voxel/SkyBox.hpp"
 #include "voxel/VoxCommon.hpp"
 #include "graphics/Hud.hpp"
@@ -54,6 +55,11 @@ RenderStats drawWorld(Shader& shader, const TextureArray& tex,
 void        drawSkybox(Shader& skyboxShader, const SkyBox& skybox,
                        const Matrices& matrices, const SunMoon& sunMoon,
                        float underGroundFactor);
+void        drawCelestialBodies(Shader& celestialShader, const CelestialBody& sun,
+                                const CelestialBody& moon, const Matrices& matrices,
+                                const SunMoon& sunMoon);
+void        drawCelestialBody(Shader& celestialShader, const CelestialBody& body,
+                              const Vec3& direction);
 void        drawCrosshair(Shader& crosshairShader, const Crosshair& crosshair,
                           float aspectRatio);
 void        drawHud(Shader& hudShader, const Hud& hud, const std::string& text,

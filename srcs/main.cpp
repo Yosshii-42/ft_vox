@@ -21,6 +21,7 @@
 #include "world/DrawWorld.hpp"
 #include "world/SunMoon.hpp"
 #include "world/ChunkLoader.hpp"
+#include "world/CelestialBody.hpp"
 #include "graphics/OpenGLSettings.hpp"
 #include "graphics/RenderHelpers.hpp"
 #include "TexturePaths.hpp"
@@ -39,6 +40,7 @@ int main()
     Shader  crosshairShader("shaders/crosshair.vert", "shaders/crosshair.frag");
     Shader  skyboxShader("shaders/skybox.vert", "shaders/skybox.frag");
     Shader  hudShader("shaders/hud.vert", "shaders/hud.frag");
+    Shader  celestialShader("shaders/celestial.vert", "shaders/celestial.frag");
     Crosshair crosshair;
     window.show();
 
@@ -49,9 +51,13 @@ int main()
     // 画像読み込み
     TextureArray  tex;
     tex.load(TexturePaths::terrain);
-    SkyBox  skybox;
     Hud     hud;
     hud.load(TexturePaths::fontset);
+    
+    // 空生成
+    SkyBox  skybox;
+    CelestialBody sun(0.05f, Vec3(1.0f, 0.95f, 0.70f));
+    CelestialBody moon(0.035f, Vec3(0.85f, 0.90f, 1.0f));
 
     // 地形作成
     TerrainGenerator  generator(12345);
@@ -114,8 +120,9 @@ int main()
       
       // 描画
       Matrices    matrices = makeMatrices(camera, projection);
-      RenderStats stats = drawWorld(worldShader, tex, world, matrices, center, sunMoon); 
       drawSkybox(skyboxShader, skybox, matrices, sunMoon, underGroundFactor);
+      drawCelestialBodies(celestialShader, sun, moon, matrices, sunMoon);
+      RenderStats stats = drawWorld(worldShader, tex, world, matrices, center, sunMoon); 
       updateRenderState(state, currentTime, world, stats);
       if (state.hudVisible == true)
       {

@@ -54,6 +54,38 @@ void  drawSkybox(Shader& skyboxShader, const SkyBox& skybox,
   skybox.draw();
 }
 
+void        drawCelestialBodies(Shader& celestialShader, const CelestialBody& sun,
+                                const CelestialBody& moon, const Matrices& matrices,
+                                const SunMoon& sunMoon)
+{
+  glDepthFunc(GL_LEQUAL);
+  glDepthMask(GL_FALSE);  // 深度バッファへの書き込みを制御する
+
+  celestialShader.use();
+
+  celestialShader.setMat4("view", matrices.skyboxView);
+  celestialShader.setMat4("projection", matrices.projection);
+
+  drawCelestialBody(celestialShader, sun, sunMoon.getSunDirection());
+  drawCelestialBody(celestialShader, moon, sunMoon.getMoonDirection());
+
+  glDepthMask(GL_TRUE);
+  glDepthFunc(GL_LESS);
+}
+
+void        drawCelestialBody(Shader& celestialShader, const CelestialBody& body,
+                              const Vec3& direction)
+{
+  const float size = body.getSize();
+  const Vec3& color = body.getColor();
+  
+  celestialShader.setVec3("bodyDirection", direction);
+  celestialShader.setFloat("bodySize", size);
+  celestialShader.setVec3("bodyColor", color);
+
+  body.draw();
+}
+
 void  drawCrosshair(Shader& crosshairShader, const Crosshair& crosshair, float aspectRatio)
 {
   glDisable(GL_DEPTH_TEST);

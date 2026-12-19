@@ -20,7 +20,15 @@ float SunMoon::getSunLightStrength(const Vec3& sunDir) const
   return (std::max(0.0f, sunDir.y * 0.25f));
 }
 
-float SunMoon::getAmbientStrength(const Vec3& sunDir) const
+Vec3  SunMoon::getMoonDirection() const
+{
+  return -getSunDirection();
+}
+
+  // float getMoonLightStrength(const Vec3& moonDir) const;
+  // Vec3  getSecondMoonDirection() const;
+
+  float SunMoon::getAmbientStrength(const Vec3& sunDir) const
 {
   return (0.1f + std::max(0.0f, sunDir.y) * 0.65f);
 }
