@@ -112,7 +112,7 @@ float calcTwilightStrength(vec3 direction)
   float fadeIn = clamp((15.0 - sunAltitude) / (15.0 - 5.0), 0.0, 1.0);
   float fadeOut = clamp(1.0 + sunAltitude / (0.0 - (-6.0)), 0.0, 1.0);
   float twilightFactor = fadeIn * fadeOut;
-  float twilightHorizonFactor = clamp(1.0 - direction.y, 0.0, 1.0);
+  float twilightHorizonFactoror = clamp(1.0 - direction.y, 0.0, 1.0);
 
   return twilightFactor * twilightHorizonFactoror;
 }
